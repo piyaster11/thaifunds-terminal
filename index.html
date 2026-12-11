@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THAI FUNDS TERMINAL // 2026 YTD — ThaiESG · RMF · SSF</title>
+<meta name="description" content="Bloomberg-style terminal of Thai mutual fund 2026 YTD returns with ThaiESG, RMF and SSF tax-break sections. Every figure is linked to its source.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="tb-row">
+    <div class="brand"><span class="logo">TFT</span><b>THAI FUNDS TERMINAL</b><span class="sep">//</span><span class="amb">2026 YTD</span></div>
+    <div class="asof">AS OF <b>09 DEC 2026</b> · NAV CLOSE <span class="dim">(refreshed 11 DEC 2026)</span></div>
+  </div>
+  <nav class="fkeys" id="nav">
+    <a href="#overview"><i>1</i>OVERVIEW</a>
+    <a href="#tax" class="hot"><i>2</i>TAX-BREAK CENTER</a>
+    <a href="#thaiesg" class="tx"><i>3</i>THAI ESG</a>
+    <a href="#rmf" class="tx"><i>4</i>RMF</a>
+    <a href="#ssf" class="tx"><i>5</i>SSF</a>
+    <a href="#core"><i>6</i>CORE FUNDS</a>
+    <a href="#sources"><i>7</i>SOURCES</a>
+  </nav>
+</header>
+
+<main>
+<section id="overview">
+  <div class="strip" id="strip"></div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="ph"><span class="tag">CAT</span> CATEGORY MEDIAN 2026 YTD <span class="dim r">median of all funds in each AIMC category · Finnomena · 9 Dec 2026</span></div>
+      <div id="catchart" class="catchart"></div>
+      <div class="foot">n = number of fund share classes in the category. Returns are total return (dividends reinvested). <a href="#sources">Method ↓</a></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="tag">HEAD</span> TAKEAWAYS</div>
+      <ul class="take" id="take"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="tax">
+  <div class="sechead"><span class="tag big">TAX</span><h2>TAX-BREAK CENTER <span class="dim">· tax year 2026 (BE 2569) · buy and pay by 31 DEC 2026</span></h2></div>
+  <div class="cmp">
+    <div class="cmpcard th"><div class="ct">THAI ESG <em class="ok">DEDUCTIBLE</em></div><div class="cv">30% of income, max ฿300,000</div><div class="cs">Hold ≥ 5 yrs (day-for-day) · outside the ฿500k retirement cap · no need to buy every year</div><a href="#thaiesg">Jump to funds ↓</a></div>
+    <div class="cmpcard rm"><div class="ct">RMF <em class="ok">DEDUCTIBLE</em></div><div class="cv">30% of income, max ฿500,000*</div><div class="cs">*Shared with PVD / GPF / pension insurance · hold ≥ 5 yrs and until age 55 · buy every year (1-yr gap allowed)</div><a href="#rmf">Jump to funds ↓</a></div>
+    <div class="cmpcard ss"><div class="ct">SSF <em class="no">NO NEW DEDUCTION</em></div><div class="cv">Not deductible for 2025 onward</div><div class="cs">Deduction covered purchases 2020–2024 only · units already held keep the original 10-yr rule · shown here as performance tracking</div><a href="#ssf">Jump to funds ↓</a></div>
+  </div>
+  <p class="note">Rules per Revenue Department notifications as reported by Thairath, MFC Asset Management and others (see <a href="#sources">Sources</a>). Not tax advice — check the fund prospectus and ask the Revenue Department or a tax adviser. ThaiESG purchases from 2027 revert to ฿100,000 / 8-year hold unless extended.</p>
+</section>
+
+<section id="thaiesg" class="fundsec" data-key="ThaiESG"></section>
+<section id="rmf" class="fundsec" data-key="RMF"></section>
+<section id="ssf" class="fundsec" data-key="SSF"></section>
+
+<section id="core" class="fundsec" data-key="core"></section>
+
+<section id="sources">
+  <div class="sechead"><span class="tag big">SRC</span><h2>SOURCES &amp; METHODOLOGY <span class="dim">· everything is checkable</span></h2></div>
+  <div class="grid2">
+    <div class="panel"><div class="ph"><span class="tag">HOW</span> METHOD</div>
+    <ul class="take sm">
+      <li><b>2026 YTD</b> = latest NAV ÷ NAV on <b>30 Dec 2025</b> (last NAV of 2025) − 1, with 2026 dividends reinvested. Each row shows both NAVs and a <b>NAV JSON ↗</b> link to the raw Finnomena data so you can recompute it.</li>
+      <li><b>Fund selection:</b> the 34 “core” funds are the ones in the earlier verified table. ThaiESG, RMF and SSF lists are the <b>largest funds by AUM</b> (12 / 14 / 12) in each scheme as reported by Finnomena; the 6 core ThaiESG funds not in the top 12 are added to the ThaiESG list. Tax scheme is identified from the fund name (ไทยเพื่อความยั่งยืน / เพื่อการเลี้ยงชีพ / เพื่อการออม).</li>
+      <li><b>AUM</b> is the net assets Finnomena reports on the latest NAV date. Multi-class funds may show class-level or fund-level figures.</li>
+      <li><b>Cross-check:</b> Finnomena’s listed YTD matched our NAV recalculation within 0.3 pt for every fund except <code>K-GINCOME-SSF</code> (flagged ⚑).</li>
+      <li><b>FX hedging:</b> USD/THB went from ~31.45 to ~34.0 in 2026 (THB −7.5%), so unhedged foreign and gold funds beat hedged twins (e.g. KKP GNP vs KKP GNP-H; SCBGOLD vs K-GOLD-A(A)).</li>
+      <li><code>K-USA-A(A)</code> switched its master fund to JPMorgan US Growth on 26 Mar 2026 — its YTD blends both.</li>
+      <li><b>ThaiESGX</b> funds (tag <span class="x">X</span>) are the special 2025 version; new 2026 money shares the same ฿300,000 cap as ThaiESG.</li>
+      <li>Past performance does not guarantee future results. This page is information, not investment or tax advice.</li>
+    </ul></div>
+    <div class="panel"><div class="ph"><span class="tag">LNK</span> SOURCE LINKS</div>
+    <ul class="links">
+      <li><b>Fund data</b> — <a href="https://www.finnomena.com/fund" target="_blank" rel="noopener">Finnomena Fund ↗</a> (public fund API; each row links its own page &amp; raw NAV JSON)</li>
+      <li><b>SET / SET50</b> — <a href="https://www.kaohooninternational.com/markets/573548" target="_blank" rel="noopener">Kaohoon 30 Dec 2025 ↗</a> · <a href="https://www.kaohoon.com/summary/888116" target="_blank" rel="noopener">Kaohoon 9 Dec 2026 ↗</a> · <a href="https://www.kaohoon.com/news/805065" target="_blank" rel="noopener">Kaohoon SET50 end-2025 ↗</a> · <a href="https://siamchart.com/" target="_blank" rel="noopener">SiamChart ↗</a></li>
+      <li><b>USD/THB</b> — <a href="https://finance.yahoo.com/quote/THB%3DX/" target="_blank" rel="noopener">Yahoo Finance THB=X ↗</a></li>
+      <li><b>Tax rules</b> — <a href="https://www.rd.go.th/" target="_blank" rel="noopener">Revenue Department ↗</a> · <a href="https://www.sec.or.th/" target="_blank" rel="noopener">SEC Thailand ↗</a></li>
+      <li><b>Tax explainers (2026)</b> — <a href="https://en.thairath.co.th/money/personal_finance/wealth_management/2967890" target="_blank" rel="noopener">Thairath: ThaiESG / ThaiESGX / RMF 2026 ↗</a> · <a href="https://mfcfund.com/funds/service-fund-tax" target="_blank" rel="noopener">MFC: RMF / Thai ESG / SSF guide ↗</a> · <a href="https://www.maneedee.com/living/thaiesg-ssf-rmf/" target="_blank" rel="noopener">Maneedee ↗</a> · <a href="https://jibijubu.com/en/blog/rmf-vs-ssf-which-is-better" target="_blank" rel="noopener">RMF vs Thai ESG 2026 ↗</a> · <a href="https://www.louconsulting.io/guides/thai-esg-fund-2026.html" target="_blank" rel="noopener">Thai ESG 2026 guide ↗</a></li>
+    </ul></div>
+  </div>
+</section>
+</main>
+<footer>THAI FUNDS TERMINAL · mock / information only · not affiliated with Bloomberg L.P. · data pulled 9–11 Dec 2026</footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
