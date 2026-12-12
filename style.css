@@ -84,3 +84,5 @@ table{border-collapse:collapse;width:100%}
 @media(min-width:700px){.row{padding:12px 16px}.y b{font-size:24px}.y{min-width:110px}main{padding-top:16px}.grid2{grid-template-columns:repeat(4,1fr)}.grid2 .wide{grid-column:span 2}.hero .v{font-size:46px}.l2{font-size:13px}}
 @media(max-width:380px){.pills button small{display:none}.y b{font-size:19px}.y{min-width:78px}.tools select{max-width:118px}}
 .dimv{color:var(--dim)}
+.y i.tr{display:block;font-size:10.5px;white-space:nowrap;margin-top:1px}
+.detail dt{overflow-wrap:anywhere}

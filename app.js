@@ -45,6 +45,8 @@ function detailHTML(x){
   h+='<dt>Class</dt><dd>'+esc(f.cls)+' · '+esc(f.asset)+'</dd>';
   h+='<dt>NAV start</dt><dd>'+f.base_nav+' <span class="dimv">('+fdate(f.base_date)+')</span></dd>';
   h+='<dt>NAV latest</dt><dd>'+f.last_nav+' <span class="dimv">('+fdate(f.last_date)+')</span></dd>';
+  h+='<dt>YTD</dt><dd><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b> <span class="dimv">(NAV change, same as Finnomena overview)</span></dd>';
+  if(f.tr_ytd!=null)h+='<dt>Total Return (incl. div)</dt><dd><b class="'+(f.tr_ytd>=0?'pos':'neg')+'">'+pct(f.tr_ytd)+'</b> <span class="dimv">(Finnomena total return'+(f.divs&&f.divs.length?', dividends reinvested':', no 2026 dividend')+')</span></dd>';
   if(f.aum!=null)h+='<dt>Fund size</dt><dd>฿'+f.aum.toFixed(2)+' bn</dd>';
   if(f.divs&&f.divs.length)h+='<dt>2026 dividends</dt><dd>'+f.divs.map(function(d){return fdate(d[0])+': ฿'+d[1]}).join('<br>')+'</dd>';
   if(x.cat==='SSF')h+='<dt>Tax note</dt><dd>SSF no longer gives a new tax deduction (ended 31 Dec 2024).</dd>';
@@ -73,7 +75,7 @@ function render(){
       '<div class="l"><div class="l1"><span class="code">'+esc(f.code)+'</span><span class="badge b-'+x.cat+'">'+LABEL[x.cat]+'</span></div>'+
       '<div class="l2">'+esc(f.amc)+' · '+esc(f.cls)+'</div>'+
       '<div class="l3"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Source: Finnomena ↗</a></div></div>'+
-      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i></div></div>'+
+      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
       '<div class="detail"'+(open?'':' hidden')+'>'+(open?detailHTML(x):'')+'</div>';
     ul.appendChild(li);
   });
