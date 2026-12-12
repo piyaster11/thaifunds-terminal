@@ -86,3 +86,4 @@ table{border-collapse:collapse;width:100%}
 .dimv{color:var(--dim)}
 .y i.tr{display:block;font-size:10.5px;white-space:nowrap;margin-top:1px}
 .detail dt{overflow-wrap:anywhere}
+@media(max-width:430px){.pills{gap:4px}.pills button{font-size:12px;padding:6px 0}.pills button small{font-size:10.5px;margin-left:3px}}
