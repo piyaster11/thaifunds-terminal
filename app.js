@@ -1,97 +1,199 @@
 (function(){
-const D=window.DATA;
-const $=(s,e=document)=>e.querySelector(s);
-const fmt=(v,d=2)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%';
-const cls=v=>v>0?'up':v<0?'dn':'';
-const med=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const dshort=d=>{const [y,m,dd]=d.split('-');return dd+' '+['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][+m-1]+' '+y.slice(2)};
+'use strict';
+var D=window.DATA;
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fdate(s){if(!s)return '';var p=s.split('-');return (+p[2])+' '+MON[+p[1]-1]+' '+p[0]}
+var thb=function(n){return '฿'+Math.round(n).toLocaleString('en-US')};
 
-/* market strip */
-const tiles=[
- ['SET INDEX','+15.54%','1,259.67 → 1,455.44','up'],
- ['SET50 INDEX','+18.63%','835.67 → 991.36','up'],
- ['USD/THB','≈ 34.0','31.45 → 34.0 · THB −7.5% vs USD','dn'],
- ['FUNDS TRACKED',String(new Set([...D.core,...D.ThaiESG,...D.RMF,...D.SSF].map(r=>r.code)).size),`${D.core.length} core · ${D.ThaiESG.length} ThaiESG · ${D.RMF.length} RMF · ${D.SSF.length} SSF`,'amb']
-];
-$('#strip').innerHTML=tiles.map(t=>`<div class="tile"><div class="l">${t[0]}</div><div class="v ${t[3]}">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
+/* ---------- build fund list (dedupe; 'Core' => Normal) ---------- */
+var seen={},FUNDS=[];
+['ThaiESG','RMF','SSF','core'].forEach(function(k){
+  (D[k]||[]).forEach(function(f){
+    if(seen[f.code])return; seen[f.code]=1;
+    var cat=k==='ThaiESG'||(f.tags||[]).indexOf('ThaiESG')>=0?'ThaiESG':k==='RMF'?'RMF':k==='SSF'?'SSF':'Normal';
+    FUNDS.push({f:f,cat:cat});
+  });
+});
+var LABEL={ThaiESG:'Thai ESG',RMF:'RMF',SSF:'SSF',Normal:'Normal'};
+var COUNT={All:FUNDS.length,ThaiESG:0,RMF:0,SSF:0,Normal:0};
+FUNDS.forEach(function(x){COUNT[x.cat]++});
+var asof=FUNDS.reduce(function(m,x){return x.f.last_date>m?x.f.last_date:m},'');
+$('#asof').textContent='NAV as of '+fdate(asof);
 
-/* category chart */
-(function(){
- const mx=Math.max(...D.cats.map(c=>Math.abs(c.median)),30), lo=Math.min(...D.cats.map(c=>c.median),0);
- const span=Math.max(mx,28)+Math.abs(Math.min(lo,0))*0, left=Math.max(Math.abs(lo),0), tot=Math.max(...D.cats.map(c=>c.median))+left;
- const zero=(left/tot*100).toFixed(2)+'%';
- $('#catchart').innerHTML=D.cats.map(c=>{
-  const w=(Math.abs(c.median)/tot*100).toFixed(2)+'%';
-  return `<div class="crow"><div class="n" title="${esc(c.key)}">${esc(c.label)}</div><div class="bar" style="--zero:${zero}"><b class="${c.median>=0?'p':'n'}" style="width:${w}"></b></div><div class="v ${cls(c.median)}">${fmt(c.median)}</div><div class="c">n=${c.n}</div></div>`}).join('');
-})();
+var state={cat:'All',q:'',sort:'ytd-desc',open:null};
 
-/* takeaways */
-(function(){
- const top=(a)=>[...a].sort((x,y)=>y.ytd-x.ytd)[0];
- const t=[];
- t.push(`<li>Thai equity is carrying 2026: small–mid cap median <b class="up">${fmt(D.cats[0].median)}</b>, SET50 funds <b class="up">${fmt(D.cats[1].median)}</b>; Thai bonds are roughly flat.</li>`);
- t.push(`<li>Foreign feeders lag: US <b>${fmt(D.cats.find(c=>c.key=='US Equity').median)}</b>, gold <b class="dn">${fmt(D.cats.find(c=>c.key.startsWith('Commodities')).median)}</b>, Greater China <b class="dn">${fmt(D.cats.find(c=>c.key=='Greater China Equity').median)}</b>.</li>`);
- for(const [k,l] of [['ThaiESG','ThaiESG'],['RMF','RMF'],['SSF','SSF']]){const b=top(D[k]);t.push(`<li>Top ${l} here: <a href="${b.url}" target="_blank" rel="noopener"><b>${esc(b.code)}</b></a> <b class="${cls(b.ytd)}">${fmt(b.ytd)}</b> · median of list <b class="${cls(med(D[k].map(r=>r.ytd)))}">${fmt(med(D[k].map(r=>r.ytd)))}</b>.</li>`)}
- t.push(`<li>Tax: <b>ThaiESG & RMF still deductible for 2026</b> (buy by 31 Dec); <b class="dn">SSF no longer gives a new deduction</b>.</li>`);
- $('#take').innerHTML=t.join('');
-})();
+/* ---------- pills ---------- */
+var pills=$('#pills');
+['All','ThaiESG','RMF','SSF','Normal'].forEach(function(c){
+  var b=document.createElement('button');b.type='button';b.dataset.cat=c;
+  b.setAttribute('aria-pressed',c==='All'?'true':'false');
+  b.innerHTML=(c==='All'?'All':LABEL[c])+'<small>'+COUNT[c]+'</small>';
+  pills.appendChild(b);
+});
+pills.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;state.cat=b.dataset.cat;
+  [].forEach.call(pills.children,function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});render()});
+$('#q').addEventListener('input',function(e){state.q=e.target.value.trim().toLowerCase();render()});
+$('#sort').addEventListener('change',function(e){state.sort=e.target.value;render()});
 
-/* rules */
-const RULES={
-ThaiESG:{title:'TAX RULE · THAI ESG (incl. ThaiESGX new money)',cls:'',st:'DEDUCTIBLE FOR 2026',
- li:['<b>Deduction:</b> up to 30% of assessable income, max <b>฿300,000</b> per year — <b>separate</b> from the ฿500,000 retirement cap (so it stacks with RMF/PVD).','<b>Holding period:</b> at least <b>5 years</b> from each purchase date (day-for-day). No need to buy every year.','<b>Window:</b> units bought 1 Jan 2024 – 31 Dec 2026. <b>Deadline for tax year 2026: buy and pay by 31 Dec 2026.</b>','<b>ThaiESGX</b> (tag <span class="x">X</span>): special 2025 version; new 2026 money shares the same ฿300,000 cap. LTF→ThaiESGX switches from 2025 are claimed ฿50,000/yr over 2026–2029.','<b>From 2027</b> (current rules): back to ฿100,000 cap and 8-year hold unless extended.'],
- src:[['Thairath (EN)','https://en.thairath.co.th/money/personal_finance/wealth_management/2967890'],['MFC guide','https://mfcfund.com/funds/service-fund-tax'],['Thai ESG 2026 guide','https://www.louconsulting.io/guides/thai-esg-fund-2026.html'],['Revenue Dept','https://www.rd.go.th/']]},
-RMF:{title:'TAX RULE · RMF (RETIREMENT MUTUAL FUND)',cls:'',st:'DEDUCTIBLE FOR 2026',
- li:['<b>Deduction:</b> up to 30% of assessable income, and together with PVD, GPF, pension insurance, NSF etc. <b>max ฿500,000</b> per year.','<b>Holding period:</b> at least <b>5 years</b> from the first purchase <b>and</b> until age <b>55</b>.','<b>Buy every year</b> (a gap of up to 1 consecutive year is allowed); no minimum amount.','Selling early means repaying the tax benefit plus penalties and tax on gains.','<b>Deadline for tax year 2026: buy and pay by 31 Dec 2026.</b>'],
- src:[['Thairath (EN)','https://en.thairath.co.th/money/personal_finance/wealth_management/2967890'],['MFC guide','https://mfcfund.com/funds/service-fund-tax'],['RMF vs Thai ESG 2026','https://jibijubu.com/en/blog/rmf-vs-ssf-which-is-better'],['Revenue Dept','https://www.rd.go.th/']]},
-SSF:{title:'TAX RULE · SSF (SUPER SAVINGS FUND) — STATUS: NO NEW DEDUCTION',cls:'bad',st:'NOT DEDUCTIBLE FOR NEW 2025+ PURCHASES',
- li:['<b>Status 2026:</b> the SSF deduction applied to purchases made <b>2020–2024</b> only. SSF bought from <b>2025</b> onward does <b>not</b> reduce tax — use <a href="#thaiesg">ThaiESG</a> / <a href="#rmf">RMF</a> instead.','<b>Existing holders:</b> units bought during 2020–2024 must still be held <b>10 years</b> (day-for-day) under the original rule. Selling early triggers repayment of the tax benefit.','This list is for <b>performance tracking of SSF funds</b> (largest by AUM) — it is not a recommendation to buy for tax purposes.','Funds tagged <span class="x">X</span> are SSFX (the special SSF Extra variant introduced in 2020, also held 10 years).'],
- src:[['Maneedee (Oct 2026)','https://www.maneedee.com/living/thaiesg-ssf-rmf/'],['RMF vs Thai ESG 2026','https://jibijubu.com/en/blog/rmf-vs-ssf-which-is-better'],['MFC guide','https://mfcfund.com/funds/service-fund-tax'],['Revenue Dept','https://www.rd.go.th/']]}
-};
-
-/* table builder */
-function section(el,key){
- const rows=D[key]; const isCore=key==='core';
- const R=RULES[key];
- const title=isCore?'CORE MARKET FUNDS':({ThaiESG:'THAI ESG FUNDS',RMF:'RMF FUNDS',SSF:'SSF FUNDS'})[key];
- const tag=isCore?'CORE':({ThaiESG:'ESG',RMF:'RMF',SSF:'SSF'})[key];
- const sub=isCore?`${rows.length} verified major funds`:`${rows.length} largest by AUM`;
- let h=`<div class="sechead"><span class="tag big">${tag}</span><h2>${title} <span class="dim">· ${sub}</span></h2></div>`;
- if(R) h+=`<div class="rule ${R.cls}"><h4>${R.title} <span style="float:right">[${R.st}]</span></h4><ul>${R.li.map(x=>`<li>${x}</li>`).join('')}</ul><div class="src">Sources: ${R.src.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${s[0]} ↗</a>`).join(' · ')}</div></div>`;
- const ys=rows.map(r=>r.ytd), best=[...rows].sort((a,b)=>b.ytd-a.ytd)[0], worst=[...rows].sort((a,b)=>a.ytd-b.ytd)[0];
- h+=`<div class="stats"><div><div class="l">FUNDS</div><div class="v">${rows.length}</div></div><div><div class="l">MEDIAN YTD</div><div class="v ${cls(med(ys))}" id="${key}-med">${fmt(med(ys))}</div></div><div><div class="l">TOP PERFORMER</div><div class="v up" style="font-size:13px"><a href="${best.url}" target="_blank" rel="noopener">${esc(best.code)}</a> ${fmt(best.ytd)}</div></div><div><div class="l">WEAKEST</div><div class="v dn" style="font-size:13px"><a href="${worst.url}" target="_blank" rel="noopener">${esc(worst.code)}</a> ${fmt(worst.ytd)}</div></div><div><div class="l">TOTAL AUM</div><div class="v">฿${rows.reduce((s,r)=>s+r.aum,0).toFixed(1)}B</div></div></div>`;
- h+=`<div class="tools"><input type="search" placeholder="Search code / AMC / class…" id="q-${key}" aria-label="search ${key}">`;
- if(isCore){h+=[['ALL','ALL'],['THAIEQ','THAI EQ / SET50'],['THAIESG','THAI ESG'],['THAIFI','THAI FIXED INC'],['FOREIGN','FOREIGN / GLOBAL / GOLD / CHINA / VN'],['GLOBAL','US·GLOBAL·TECH'],['GOLD','GOLD'],['CHINA','CHINA'],['VIETNAM','VIETNAM']].map((c,i)=>`<button class="chip ${i?'':'on'}" data-f="${c[0]}">${c[1]}</button>`).join('')}
- else{h+=`<button class="chip on" data-f="ALL">ALL</button><button class="chip" data-f="EQ">EQUITY</button><button class="chip" data-f="ALLOC">MIXED</button><button class="chip" data-f="FI">FIXED INCOME</button><button class="chip" data-f="OTH">GOLD / OTHER</button>`}
- h+=`<select id="s-${key}" aria-label="sort"><option value="ytd">Sort: YTD ↓</option><option value="aum">Sort: AUM ↓</option><option value="code">Sort: Code A–Z</option><option value="ytdasc">Sort: YTD ↑</option></select></div>`;
- h+=`<div class="tw"><table id="t-${key}"><thead><tr><th>#</th><th data-k="code">FUND CODE</th><th data-k="amc">AMC</th><th data-k="cls">ASSET CLASS</th><th class="num" data-k="aum">AUM ฿B</th><th class="num" data-k="ytd">2026 YTD ▾</th><th class="num">BASE NAV 30-DEC-25</th><th class="num">LATEST NAV</th><th>AS OF</th><th>SOURCE</th></tr></thead><tbody></tbody></table></div><div class="tfoot" id="tf-${key}"></div>`;
- el.innerHTML=h;
- let sortK='ytd',dir=-1,filt='ALL',q='';
- const fam=r=>({Equity:'EQ',Allocation:'ALLOC','Fixed Income':'FI'}[r.asset]||'OTH');
- function ok(r){
-  if(q&&!(r.code+' '+r.amc+' '+r.cls+' '+r.th).toLowerCase().includes(q))return false;
-  if(filt==='ALL')return true;
-  if(isCore){ if(filt==='FOREIGN')return ['GLOBAL','GOLD','CHINA','VIETNAM'].includes(r.g); return r.g===filt}
-  return fam(r)===filt;
- }
- function draw(){
-  let a=rows.filter(ok);
-  a.sort((x,y)=>{let v=typeof x[sortK]==='string'?x[sortK].localeCompare(y[sortK]):x[sortK]-y[sortK];return v*dir});
-  $('#t-'+key+' tbody').innerHTML=a.map((r,i)=>`<tr><td class="rk">${i+1}</td><td class="code">${esc(r.code)}${r.x?'<span class="x">X</span>':''}${isCore&&r.tags.length?r.tags.map(t=>`<span class="badge">${t}</span>`).join(''):''}<small title="${esc(r.th)}">${esc(r.th)}</small></td><td>${esc(r.amc)}</td><td>${esc(r.cls)}</td><td class="num">${r.aum.toFixed(2)}</td><td class="num ytd ${cls(r.ytd)}">${fmt(r.ytd)}${r.flag?`<span class="flag" title="${esc(r.flag)}">⚑</span>`:''}</td><td class="num">${r.base_nav.toFixed(4)}</td><td class="num">${r.last_nav.toFixed(4)}</td><td>${dshort(r.last_date)}</td><td class="lk"><a href="${r.url}" target="_blank" rel="noopener">Finnomena ↗</a><a href="${r.api}" target="_blank" rel="noopener">NAV JSON ↗</a></td></tr>`).join('')||'<tr><td colspan="10" class="dim">No funds match.</td></tr>';
-  $('#tf-'+key).innerHTML=`Showing ${a.length} of ${rows.length}. YTD = latest NAV ÷ 30-Dec-2025 NAV − 1, dividends reinvested.${rows.some(r=>r.flag)&&a.some(r=>r.flag)?' ⚑ = recalculated vs Finnomena (hover).':''}`;
- }
- el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{el.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');filt=b.dataset.f;draw()});
- $('#q-'+key).oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};
- $('#s-'+key).onchange=e=>{const v=e.target.value;sortK=v.startsWith('ytd')?'ytd':v;dir=v==='code'?1:v==='ytdasc'?1:-1;draw()};
- el.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortK===k)dir=-dir;else{sortK=k;dir=(k==='code'||k==='amc'||k==='cls')?1:-1}draw()});
- draw();
+function pct(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function detailHTML(x){
+  var f=x.f,h='<dl>';
+  h+='<dt>Name (TH)</dt><dd>'+esc(f.th)+'</dd>';
+  h+='<dt>AMC</dt><dd>'+esc(f.amc)+'</dd>';
+  h+='<dt>Class</dt><dd>'+esc(f.cls)+' · '+esc(f.asset)+'</dd>';
+  h+='<dt>NAV start</dt><dd>'+f.base_nav+' <span class="dimv">('+fdate(f.base_date)+')</span></dd>';
+  h+='<dt>NAV latest</dt><dd>'+f.last_nav+' <span class="dimv">('+fdate(f.last_date)+')</span></dd>';
+  if(f.aum!=null)h+='<dt>Fund size</dt><dd>฿'+f.aum.toFixed(2)+' bn</dd>';
+  if(f.divs&&f.divs.length)h+='<dt>2026 dividends</dt><dd>'+f.divs.map(function(d){return fdate(d[0])+': ฿'+d[1]}).join('<br>')+'</dd>';
+  if(x.cat==='SSF')h+='<dt>Tax note</dt><dd>SSF no longer gives a new tax deduction (ended 31 Dec 2024).</dd>';
+  h+='</dl>';
+  if(f.flag)h+='<div class="flag">'+esc(f.flag)+'</div>';
+  h+='<div class="links"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Finnomena fund page ↗</a><a href="'+esc(f.api)+'" target="_blank" rel="noopener">NAV data (API) ↗</a></div>';
+  return h;
 }
-document.querySelectorAll('.fundsec').forEach(el=>section(el,el.dataset.key));
+function render(){
+  var q=state.q;
+  var rows=FUNDS.filter(function(x){
+    if(state.cat!=='All'&&x.cat!==state.cat)return false;
+    if(!q)return true;
+    return (x.f.code+' '+x.f.th+' '+x.f.amc+' '+x.f.cls+' '+LABEL[x.cat]).toLowerCase().indexOf(q)>=0;
+  });
+  rows.sort(function(a,b){
+    if(state.sort==='ytd-asc')return a.f.ytd-b.f.ytd;
+    if(state.sort==='code')return a.f.code.localeCompare(b.f.code);
+    return b.f.ytd-a.f.ytd;
+  });
+  var ul=$('#funds');ul.innerHTML='';
+  rows.forEach(function(x){
+    var f=x.f,li=document.createElement('li');
+    var open=state.open===f.code;
+    li.innerHTML='<div class="row" role="button" tabindex="0" aria-expanded="'+open+'" data-code="'+esc(f.code)+'">'+
+      '<div class="l"><div class="l1"><span class="code">'+esc(f.code)+'</span><span class="badge b-'+x.cat+'">'+LABEL[x.cat]+'</span></div>'+
+      '<div class="l2">'+esc(f.amc)+' · '+esc(f.cls)+'</div>'+
+      '<div class="l3"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Source: Finnomena ↗</a></div></div>'+
+      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i></div></div>'+
+      '<div class="detail"'+(open?'':' hidden')+'>'+(open?detailHTML(x):'')+'</div>';
+    ul.appendChild(li);
+  });
+  $('#empty').hidden=rows.length>0;
+  var n=rows.length;
+  if(n){var ys=rows.map(function(x){return x.f.ytd}).sort(function(a,b){return a-b});
+    var med=n%2?ys[(n-1)/2]:(ys[n/2-1]+ys[n/2])/2;
+    $('#meta').textContent=n+' funds · median YTD '+pct(med)+' · best '+pct(ys[n-1])+' · worst '+pct(ys[0]);
+  } else $('#meta').textContent='0 funds';
+}
+function toggle(row){
+  var code=row.dataset.code;state.open=state.open===code?null:code;
+  [].forEach.call(document.querySelectorAll('.row'),function(r){
+    var o=r.dataset.code===state.open;r.setAttribute('aria-expanded',o);
+    var d=r.nextElementSibling;d.hidden=!o;
+    if(o){var x=FUNDS.filter(function(z){return z.f.code===code})[0];d.innerHTML=detailHTML(x)}else d.innerHTML='';
+  });
+}
+$('#funds').addEventListener('click',function(e){if(e.target.closest('a'))return;var r=e.target.closest('.row');if(r)toggle(r)});
+$('#funds').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('row')){e.preventDefault();toggle(e.target)}});
 
-/* nav highlight */
-const links=[...document.querySelectorAll('#nav a')];
-const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
-function onScroll(){let cur=0;secs.forEach((s,i)=>{if(s&&s.getBoundingClientRect().top<140)cur=i});links.forEach((a,i)=>a.classList.toggle('on',i===cur))}
-addEventListener('scroll',onScroll,{passive:true});onScroll();
+/* ---------- tabs ---------- */
+function showView(v){
+  ['list','tax'].forEach(function(k){
+    $('#view-'+k).hidden=k!==v;$('#tab-'+k).setAttribute('aria-selected',k===v?'true':'false');
+  });
+  if(v==='tax')calc();
+  if(history.replaceState)history.replaceState(null,'',v==='tax'?'#tax':location.pathname+location.search);
+}
+document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)showView(b.dataset.view)});
+
+/* ---------- tax calculator (Thai tax year 2026) ---------- */
+var BR=[[150000,0],[300000,.05],[500000,.10],[750000,.15],[1000000,.20],[2000000,.25],[5000000,.30],[Infinity,.35]];
+function tax(net){var t=0,lo=0;for(var i=0;i<BR.length;i++){var hi=BR[i][0];if(net>lo)t+=(Math.min(net,hi)-lo)*BR[i][1];lo=hi}return t}
+function top(net){if(net<=150000)return 0;for(var i=0;i<BR.length;i++){if(net<=BR[i][0])return BR[i][1]}return .35}
+function num(el){return Math.max(0,parseInt(String(el.value).replace(/[^0-9]/g,''),10)||0)}
+function fmtIn(el){el.value=num(el).toLocaleString('en-US')}
+var ssEdited=false;
+var PRESETS=[[600000,'฿600k'],[1000000,'฿1M'],[1500000,'฿1.5M'],[2000000,'฿2M'],[3000000,'฿3M'],[5000000,'฿5M']];
+var chips=$('#chips');
+PRESETS.forEach(function(p){var b=document.createElement('button');b.type='button';b.dataset.v=p[0];b.textContent=p[1];chips.appendChild(b)});
+chips.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;$('#salary').value=(+b.dataset.v).toLocaleString('en-US');$('#slider').value=b.dataset.v;calc()});
+$('#salary').addEventListener('input',function(){var v=num($('#salary'));if(v)$('#salary').value=v.toLocaleString('en-US');if(v)$('#salary').value=v.toLocaleString('en-US');$('#slider').value=Math.min(v,6000000);calc()});
+$('#salary').addEventListener('blur',function(){fmtIn($('#salary'))});
+$('#slider').addEventListener('input',function(){$('#salary').value=(+$('#slider').value).toLocaleString('en-US');calc()});
+['d-per','d-ss','d-pvd','d-oth'].forEach(function(id){
+  var el=$('#'+id);
+  el.addEventListener('input',function(){if(id==='d-ss')ssEdited=true;calc()});
+  el.addEventListener('blur',function(){fmtIn(el)});
+});
+
+var RULES=[
+ 'Salary expense deduction: 50% of salary, max ฿100,000',
+ 'Personal allowance ฿60,000; Social Security max ฿9,000/yr (5% of wage capped at ฿15,000/month)',
+ 'Thai ESG (incl. ThaiESGX, shared limit): buy by 31 Dec 2026 → deduct up to 30% of assessable income, max ฿300,000; hold ≥5 years. Separate from the ฿500,000 retirement cap',
+ 'RMF: up to 30% of assessable income, and RMF + PVD/GPF + pension insurance together max ฿500,000/yr; hold until age 55 and ≥5 years, buy every year (one skip allowed)',
+ 'SSF: tax incentive expired 31 Dec 2024 – purchases from 1 Jan 2025 are NOT deductible, so SSF is excluded from the plan (existing units: keep the 10-year hold)',
+ 'Normal mutual funds: no tax deduction',
+ 'Progressive rates 0–35% on net income (table below)'
+];
+$('#rules').innerHTML=RULES.map(function(r){return '<li>'+esc(r)+'</li>'}).join('');
+var lo=0;$('#br').innerHTML=BR.map(function(b){var r='<tr><td>'+(lo?'฿'+(lo+1).toLocaleString('en-US'):'฿0')+(b[0]===Infinity?' and above':' – ฿'+b[0].toLocaleString('en-US'))+'</td><td>'+(b[1]===0?'Exempt':(b[1]*100)+'%')+'</td></tr>';lo=b[0];return r}).join('');
+var SRC=[
+ ['Revenue Department (official): Personal Income Tax, rates & allowances','https://www.rd.go.th/english/6045.html'],
+ ['SEC Thailand (official): Thai ESG tax incentive news','https://sec.or.th/EN/Pages/News_Detail.aspx?SECID=11028&NewsNo=170&NewsYear=2024&Lang=EN'],
+ ['Thairath Money / Innovest X (23 Oct 2026): 2026 ThaiESG, ThaiESGX & RMF limits','https://en.thairath.co.th/money/personal_finance/wealth_management/2967890'],
+ ['Bangkok Bank: Thai ESG tax benefits (2024–2026, ฿300,000)','https://www.bangkokbank.com/en/fragments/accordions/additional-information-for-thai-esg'],
+ ['Deloitte tax@hand: Thai ESG incentives (Ministerial Regulation 390)','https://www.taxathand.com/article/34014/Thailand/2024/Personal-income-tax-incentives-provided-for-investments-in-Thai-ESG-funds'],
+ ['MoneyMgmnt (Mar 2026): SSF expired 31 Dec 2024; Thai ESG & RMF limits','https://www.moneymgmnt.com/news/thailand-investment-tax-incentives-2025/'],
+ ['Attori Law (Sep 2026): 2026 tax brackets & 50%/฿100k expense deduction','https://attorilaw.com/personal-income-tax-2026/']
+];
+$('#srcs').innerHTML=SRC.map(function(s){return '<li><a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+esc(s[0])+' ↗</a></li>'}).join('');
+
+function calc(){
+  var S=num($('#salary'));
+  var exp=Math.min(S*0.5,100000);
+  $('#d-exp').value=Math.round(exp).toLocaleString('en-US');
+  if(!ssEdited){$('#d-ss').value=Math.round(Math.min(9000,0.05*Math.min(S/12,15000)*12)).toLocaleString('en-US')}
+  var per=num($('#d-per')),ss=Math.min(num($('#d-ss')),9000),pvd=num($('#d-pvd')),oth=num($('#d-oth'));
+  var net0=Math.max(0,S-exp-per-ss-pvd-oth);
+  var tax0=tax(net0);
+  var capESG=Math.min(S*0.3,300000);
+  var capRMF=Math.max(0,Math.min(S*0.3,500000-pvd));
+  var needed=Math.max(0,net0-150000);          /* deduction beyond this saves nothing (already at 0% band) */
+  var esg=Math.min(capESG,needed);
+  var rmf=Math.min(capRMF,needed-esg);
+  var net1=net0-esg-rmf,tax1=tax(net1);
+  var saved=tax0-tax1,sESG=tax0-tax(net0-esg),sRMF=saved-sESG;
+  var inv=esg+rmf;
+  [].forEach.call(chips.children,function(b){b.classList.toggle('on',+b.dataset.v===S)});
+
+  $('#saved').textContent=thb(saved);
+  $('#savedsub').textContent=inv>0?('Invest '+thb(inv)+' → tax falls from '+thb(tax0)+' to '+thb(tax1)+' (≈ '+(saved/inv*100).toFixed(0)+'% of the amount comes back as tax saved)'):(tax0<=0?'No income tax payable at this salary – no deduction needed.':'No eligible purchase possible with these inputs.');
+
+  var capNote=function(cap,used,name){return used<cap-1?('Legal cap '+thb(cap)+' – only '+thb(used)+' needed to reach the 0% band'):('Legal cap '+thb(cap)+(cap===S*0.3?' (30% of salary)':''))};
+  var p='';
+  p+='<div class="plan'+(esg>0?'':' off')+'"><div class="n"><b>Thai ESG <span class="badge b-ThaiESG">Thai ESG</span></b><div>'+capNote(capESG,esg)+' · hold ≥5 yrs · buy by 31 Dec 2026</div></div><div class="a"><b>'+thb(esg)+'</b><div>saves '+thb(sESG)+'</div></div></div>';
+  p+='<div class="plan'+(rmf>0?'':' off')+'"><div class="n"><b>RMF <span class="badge b-RMF">RMF</span></b><div>'+capNote(capRMF,rmf)+(pvd?' (after PVD/pension '+thb(pvd)+' within ฿500k)':' · ฿500k combined retirement cap')+' · hold to age 55</div></div><div class="a"><b>'+thb(rmf)+'</b><div>saves '+thb(sRMF)+'</div></div></div>';
+  p+='<div class="plan off"><div class="n"><b>SSF <span class="badge b-SSF">SSF</span></b><div>Tax deduction ended 31 Dec 2024 – new purchases give no deduction</div></div><div class="a"><b>฿0</b><div>not eligible</div></div></div>';
+  p+='<div class="plan off"><div class="n"><b>Normal funds <span class="badge b-Normal">Normal</span></b><div>No tax deduction (invest only for returns)</div></div><div class="a"><b>฿0</b><div>no deduction</div></div></div>';
+  p+='<div class="callout">Total to buy for max saving: <b>'+thb(inv)+'</b> ('+thb(esg)+' Thai ESG + '+thb(rmf)+' RMF). Thai ESG is filled first because its lock-up is shorter (5 years vs. age 55 for RMF).</div>';
+  if(needed<=0&&tax0<=0)p+='<div class="callout warn">Your taxable income is already within the 0% band, so buying these funds saves no tax.</div>';
+  else if(esg+rmf<needed-1)p+='<div class="callout warn">Both legal caps are used. Tax still payable after deductions: '+thb(tax1)+' (other allowances such as PVD, insurance or children can lower it further).</div>';
+  else p+='<div class="callout">Buying more than '+thb(inv)+' would not reduce tax further for this salary.</div>';
+  $('#plan').innerHTML=p;
+
+  var row=function(a,b,c,cls){return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+a+'</td><td>'+b+'</td><td>'+c+'</td></tr>'};
+  var pc=function(x){return (x*100).toFixed(0)+'%'};
+  $('#cmp').innerHTML='<thead><tr><th></th><th>Before</th><th>After funds</th></tr></thead><tbody>'+
+    row('Annual salary',thb(S),thb(S))+
+    row('Deductions (expense, allowances, SS, PVD, other)',thb(S-net0),thb(S-net0))+
+    row('Thai ESG + RMF',thb(0),thb(inv))+
+    row('Taxable (net) income',thb(net0),thb(net1))+
+    row('Top tax bracket',pc(top(net0)),pc(top(net1)))+
+    row('Total tax payable',thb(tax0),thb(tax1),'t')+
+    row('Effective tax rate',(S?tax0/S*100:0).toFixed(2)+'%',(S?tax1/S*100:0).toFixed(2)+'%')+
+    row('Tax saved','',thb(saved),'t')+'</tbody>';
+}
+
+/* ---------- init ---------- */
+render();
+if(location.hash==='#tax')showView('tax');else calc();
 })();
