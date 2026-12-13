@@ -15,6 +15,7 @@
   <nav class="tabs" role="tablist" aria-label="Views">
     <button role="tab" id="tab-list" aria-selected="true" aria-controls="view-list" data-view="list">Fund List</button>
     <button role="tab" id="tab-tax" aria-selected="false" aria-controls="view-tax" data-view="tax">Tax Calculator</button>
+    <button role="tab" id="tab-mix" aria-selected="false" aria-controls="view-mix" data-view="mix">Portfolio Mix</button>
   </nav>
 </header>
 
@@ -77,6 +78,52 @@
     <ul class="src" id="srcs"></ul>
     <p class="note">Estimate for a Thai tax resident with salary income only (section 40(1)), single tax year, no other income. It does not replace a Revenue Department filing or professional advice. Investments can lose value; Thai ESG and RMF units have minimum holding periods.</p>
   </div>
+</section>
+
+<section id="view-mix" role="tabpanel" aria-labelledby="tab-mix" hidden>
+  <div class="card mixctl">
+    <div class="sl-head"><label for="m-age">Your age</label><b id="m-age-v">35</b></div>
+    <input id="m-age" class="rng" type="range" min="20" max="65" step="1" value="35" aria-label="Age">
+    <div class="sl-ends"><span>20</span><span>65</span></div>
+
+    <div class="seg" id="m-mode" role="group" aria-label="Choose by">
+      <button type="button" data-mode="risk" aria-pressed="true">By Risk Level</button>
+      <button type="button" data-mode="ret" aria-pressed="false">By Target Return</button>
+    </div>
+
+    <div id="m-risk-wrap">
+      <div class="sl-head"><label for="m-risk">Risk level</label><b id="m-risk-v">3 · Balanced</b></div>
+      <input id="m-risk" class="rng" type="range" min="1" max="5" step="1" value="3" aria-label="Risk level">
+      <div class="sl-ends five"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+    </div>
+    <div id="m-ret-wrap" hidden>
+      <div class="sl-head"><label for="m-ret">Target annual return</label><b id="m-ret-v">7%/yr</b></div>
+      <input id="m-ret" class="rng" type="range" min="3" max="12" step="0.5" value="7" aria-label="Target annual return">
+      <div class="sl-ends"><span>3%</span><span>12%</span></div>
+    </div>
+    <div class="rdesc" id="m-rdesc"></div>
+
+    <div class="lbl mt">Fund types <small>(pick one or more)</small></div>
+    <div class="tpills" id="m-types" role="group" aria-label="Fund types"></div>
+
+    <div class="sl-head mt"><label for="m-amt">Investment amount</label></div>
+    <div class="money sm"><span>฿</span><input id="m-amt" type="text" inputmode="numeric" autocomplete="off" value="300,000"></div>
+    <div class="chips" id="m-chips"></div>
+  </div>
+
+  <div class="card" id="m-sum">
+    <h2>Suggested allocation</h2>
+    <div class="bar" id="m-bar" aria-hidden="true"></div>
+    <div class="legend" id="m-legend"></div>
+    <div class="stats">
+      <div><div class="k">Portfolio YTD 2026</div><div class="v" id="m-ytd"></div><div class="n">historical, weighted</div></div>
+      <div><div class="k">Illustrative expected return</div><div class="v" id="m-exp"></div><div class="n">long-term est. /yr, not guaranteed</div></div>
+    </div>
+    <div class="why" id="m-why"></div>
+  </div>
+
+  <div id="m-funds"></div>
+  <p class="note">Educational simulation using the real funds and historical 2026 YTD on this site. Expected returns are illustrative long-term assumptions by asset type, not forecasts or guarantees. Past performance does not guarantee future results. Not financial, investment or tax advice; check each fund's factsheet and your own suitability before investing.</p>
 </section>
 </main>
 <script src="data.js"></script>

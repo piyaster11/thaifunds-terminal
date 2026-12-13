@@ -99,11 +99,12 @@ $('#funds').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===
 
 /* ---------- tabs ---------- */
 function showView(v){
-  ['list','tax'].forEach(function(k){
+  ['list','tax','mix'].forEach(function(k){
     $('#view-'+k).hidden=k!==v;$('#tab-'+k).setAttribute('aria-selected',k===v?'true':'false');
   });
   if(v==='tax')calc();
-  if(history.replaceState)history.replaceState(null,'',v==='tax'?'#tax':location.pathname+location.search);
+  if(v==='mix')mixRender();
+  if(history.replaceState)history.replaceState(null,'',(v==='tax'||v==='mix')?'#'+v:location.pathname+location.search);
 }
 document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)showView(b.dataset.view)});
 
@@ -196,6 +197,176 @@ function calc(){
 }
 
 /* ---------- init ---------- */
+
+/* ---------- Portfolio Mix ---------- */
+var MIX_TYPES=['ThaiESG','RMF','Normal'];
+var M={age:35,risk:3,mode:'risk',ret:7,types:{ThaiESG:true,RMF:true,Normal:false},amt:300000};
+var RISK_NAME=['','Conservative','Moderate-Low','Balanced','Growth','Aggressive'];
+var RISK_DESC=[
+ '',
+ 'Protects capital first: mostly bonds and money-market funds, with a small equity slice.',
+ 'Mostly defensive, with some equity for modest growth; suits investors who dislike big swings.',
+ 'Balanced mix of bonds and equity; accepts moderate ups and downs for long-term growth.',
+ 'Equity-heavy with global, tech and growth funds; accepts sizable short-term drops.',
+ 'Maximum growth focus: mostly equity, tech and global funds; accepts large swings and losses.'
+];
+/* illustrative long-term annual return assumption by risk level (mapping only) */
+var RISK_RET=[0,3.5,5,7,9,11];
+/* illustrative long-term annual return assumptions by asset bucket (educational, not forecasts) */
+var BUCKET_RET={fixed:2.5,core:7,growth:8.5,gold:5};
+var BUCKETS=[
+ {k:'growth',label:'Global / Growth / Tech',color:'#7c3aed'},
+ {k:'core',label:'Core Thai Equity',color:'#059669'},
+ {k:'gold',label:'Gold / Alternatives',color:'#d97706'},
+ {k:'fixed',label:'Fixed Income / Defensive',color:'#2563eb'}
+];
+var GROWTH_CLS=/Global|US Equity|Technology|China|Vietnam|India|Health|Asia Pacific|Infrastructure|Other Global Sector|Foreign Investment Allocation/i;
+function bucketOf(f){
+  var c=f.cls||'',a=f.asset||'';
+  if(a==='Commodities'||/Precious|Gold/i.test(c)||/Property|REIT/i.test(a))return 'gold';
+  if(a==='Fixed Income'||/Conservative Allocation|Moderate Allocation/i.test(c))return 'fixed';
+  if(GROWTH_CLS.test(c))return 'growth';
+  return 'core'; /* Thai equity, SET50, aggressive allocation */
+}
+function roleOf(f,b){
+  var c=f.cls||'',t=f.cat==='ThaiESG'?'Thai ESG ':f.cat==='RMF'?'RMF ':'';
+  if(b==='fixed'){
+    if(/Money Market/i.test(c))return 'Cash-like anchor (money market)';
+    if(/Conservative|Moderate/i.test(c))return 'Defensive balanced anchor';
+    if(/Short/i.test(c))return 'Low-volatility short-term bond anchor';
+    return 'Defensive bond anchor';
+  }
+  if(b==='gold')return /Property|REIT/i.test(f.asset||'')?'Property / REIT diversifier':'Gold diversifier';
+  if(b==='growth'){
+    if(/Technology/i.test(c))return 'Tech / growth engine';
+    if(/Health/i.test(c))return 'Healthcare growth exposure';
+    if(/US Equity/i.test(c))return 'US equity growth';
+    if(/Global/i.test(c))return 'Global equity diversification';
+    if(/Foreign/i.test(c))return 'Global multi-asset growth';
+    return 'International growth exposure';
+  }
+  if(/Aggressive/i.test(c))return 'Core '+t+'equity-tilted mix';
+  if(/SET 50/i.test(c))return 'Core Thai large-cap index';
+  return 'Core '+t+'Thai equity';
+}
+function targets(){
+  var eq=Math.max(15,Math.min(95,110-M.age+(M.risk-3)*10));
+  var gshare=[0,.15,.25,.35,.45,.55][M.risk];
+  var gold=[0,0,5,5,10,10][M.risk];
+  if(M.age>=55&&M.risk<=3)gold=Math.max(gold,5);
+  var growth=eq*gshare, core=eq-growth, fixed=100-eq-gold;
+  if(fixed<0){gold+=fixed;fixed=0}
+  var r=function(x){return Math.round(x/5)*5};
+  var t={growth:r(growth),core:r(core),gold:r(gold)};
+  t.fixed=100-t.growth-t.core-t.gold;
+  if(t.fixed<0){t.core+=t.fixed;t.fixed=0}
+  return {t:t,eq:eq};
+}
+function riskFromRet(x){var best=1,bd=1e9;for(var i=1;i<=5;i++){var d=Math.abs(RISK_RET[i]-x);if(d<bd){bd=d;best=i}}return best}
+function fmtTHB(n){return '฿'+Math.round(n).toLocaleString('en-US')}
+
+function buildMix(){
+  var T=targets(),t=T.t;
+  var pool=FUNDS.filter(function(x){return M.types[x.cat]}).map(function(x){return {x:x,b:bucketOf(x.f)}});
+  var avail={};BUCKETS.forEach(function(b){avail[b.k]=pool.filter(function(p){return p.b===b.k}).length});
+  /* move weight of empty buckets to the closest available bucket */
+  var order={fixed:['fixed','gold','core','growth'],gold:['gold','fixed','core','growth'],core:['core','growth','fixed','gold'],growth:['growth','core','gold','fixed']};
+  var w={},notes=[];BUCKETS.forEach(function(b){w[b.k]=t[b.k]});
+  BUCKETS.forEach(function(b){
+    if(w[b.k]>0&&!avail[b.k]){
+      var to=order[b.k].filter(function(k){return avail[k]})[0];
+      if(to){w[to]+=w[b.k];notes.push('No '+b.label.toLowerCase()+' fund in the selected types, so that share goes to '+BUCKETS.filter(function(z){return z.k===to})[0].label.toLowerCase()+'.')}
+      w[b.k]=0;
+    }
+  });
+  var active=BUCKETS.filter(function(b){return w[b.k]>0&&avail[b.k]});
+  var n=active.length, counts={};
+  active.forEach(function(b){counts[b.k]=1});
+  var total=n, maxF=5;
+  /* extra slots to largest buckets */
+  var sorted=active.slice().sort(function(a,b){return w[b.k]-w[a.k]});
+  var want=Math.max(3,Math.min(5,n+1));
+  var i=0;while(total<want&&sorted.length){var b=sorted[i%sorted.length];if(counts[b.k]<Math.min(2,avail[b.k])&&w[b.k]>=15){counts[b.k]++;total++}i++;if(i>20)break}
+  i=0;while(total<3&&sorted.length){var b2=sorted[i%sorted.length];if(counts[b2.k]<avail[b2.k]){counts[b2.k]++;total++}i++;if(i>20)break}
+  var usedAmc={},usedCls={},picks=[];
+  active.forEach(function(b){
+    var cand=pool.filter(function(p){return p.b===b.k}).sort(function(a,c){return c.x.f.ytd-a.x.f.ytd||(c.x.f.aum||0)-(a.x.f.aum||0)});
+    var got=[];
+    for(var pass=0;pass<3&&got.length<counts[b.k];pass++){
+      for(var j=0;j<cand.length&&got.length<counts[b.k];j++){
+        var f=cand[j].x.f;if(got.indexOf(cand[j])>=0)continue;
+        if(pass===0&&(usedAmc[f.amc]||usedCls[f.cls]))continue;
+        if(pass===1&&usedCls[f.cls])continue;
+        got.push(cand[j]);usedAmc[f.amc]=1;usedCls[f.cls]=1;
+      }
+    }
+    var k=got.length;if(!k)return;
+    var each=Math.floor(w[b.k]/k),rem=w[b.k]-each*k;
+    got.forEach(function(p,idx){picks.push({x:p.x,b:b.k,pct:each+(idx<rem?1:0)})});
+  });
+  /* if a bucket got no pick, redistribute (shouldn't happen) */
+  var sum=picks.reduce(function(s,p){return s+p.pct},0);
+  if(sum!==100&&picks.length){picks[0].pct+=100-sum}
+  picks.sort(function(a,b){return b.pct-a.pct});
+  return {picks:picks,w:w,t:t,notes:notes,eq:T.eq};
+}
+function mixRender(){
+  $('#m-age-v').textContent=M.age;
+  $('#m-risk-v').textContent=M.risk+' · '+RISK_NAME[M.risk];
+  $('#m-ret-v').textContent=(Math.round(M.ret*10)/10)+'%/yr';
+  $('#m-risk-wrap').hidden=M.mode!=='risk';$('#m-ret-wrap').hidden=M.mode!=='ret';
+  [].forEach.call($('#m-mode').children,function(b){b.setAttribute('aria-pressed',b.dataset.mode===M.mode?'true':'false')});
+  var R=buildMix();
+  var expLo=null,expHi=null,exp=0,ytd=0,ytdTR=0;
+  R.picks.forEach(function(p){exp+=BUCKET_RET[p.b]*p.pct/100;ytd+=p.x.f.ytd*p.pct/100;ytdTR+=(p.x.f.tr_ytd!=null?p.x.f.tr_ytd:p.x.f.ytd)*p.pct/100});
+  $('#m-rdesc').innerHTML='<b>'+RISK_NAME[M.risk]+'</b> – '+RISK_DESC[M.risk]+' <span class="dimv">Illustrative long-term level ≈ '+RISK_RET[M.risk]+'%/yr'+(M.mode==='ret'?' (closest to your '+M.ret+'% target)':'')+'.</span>';
+  /* bar + legend: group by bucket actually used */
+  var by={};R.picks.forEach(function(p){by[p.b]=(by[p.b]||0)+p.pct});
+  var used=BUCKETS.filter(function(b){return by[b.k]});
+  $('#m-bar').innerHTML=used.map(function(b){return '<span style="width:'+by[b.k]+'%;background:'+b.color+'"></span>'}).join('');
+  $('#m-legend').innerHTML=used.map(function(b){return '<span><i style="background:'+b.color+'"></i>'+b.label+' <b>'+by[b.k]+'%</b></span>'}).join('');
+  $('#m-ytd').textContent=pct(Math.round(ytd*100)/100);$('#m-ytd').className='v '+(ytd>=0?'pos':'neg');
+  var RB=[[0,0],[3,4.5],[4.5,6],[6,8],[8,10],[10,12]][M.risk];
+  expLo=RB[0];expHi=RB[1];
+  $('#m-exp').textContent='≈ '+(Math.round(expLo*10)/10)+'–'+(Math.round(expHi*10)/10)+'%';
+  var eqShare=(by.growth||0)+(by.core||0);
+  $('#m-why').textContent='Age '+M.age+' + '+RISK_NAME[M.risk].toLowerCase()+' risk → about '+eqShare+'% in equity-type funds. Younger age and higher risk shift more into equity, global and tech; older age and lower risk shift more into bonds and defensive funds.'+(R.notes.length?' '+R.notes.join(' '):'');
+  /* amounts: round to 100 baht, fix remainder on largest */
+  var amts=R.picks.map(function(p){return Math.round(M.amt*p.pct/100/100)*100});
+  var diff=M.amt-amts.reduce(function(s,a){return s+a},0);if(amts.length)amts[0]+=diff;
+  $('#m-funds').innerHTML=R.picks.length?R.picks.map(function(p,i){
+    var f=p.x.f,b=BUCKETS.filter(function(z){return z.k===p.b})[0];
+    return '<div class="mcard"><div class="mc-top"><div class="mc-alloc"><b>'+p.pct+'%</b><span>'+fmtTHB(amts[i])+'</span></div>'+
+      '<div class="mc-main"><div class="l1"><span class="code">'+esc(f.code)+'</span><span class="badge b-'+p.x.cat+'">'+LABEL[p.x.cat]+'</span></div>'+
+      '<div class="l2">'+esc(f.amc)+' · '+esc(f.cls)+'</div>'+
+      '<div class="role"><i style="background:'+b.color+'"></i>'+esc(roleOf(f,p.b))+'</div></div>'+
+      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
+      '<div class="mc-bot"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Source: Finnomena ↗</a></div></div>';
+  }).join(''):'<p class="empty">No funds available for the selected types.</p>';
+  [].forEach.call($('#m-chips').children,function(b){b.classList.toggle('on',+b.dataset.v===M.amt)});
+}
+(function(){
+  var tp=$('#m-types');
+  MIX_TYPES.forEach(function(c){var b=document.createElement('button');b.type='button';b.dataset.t=c;b.innerHTML='<span class="tick">✓</span>'+LABEL[c];tp.appendChild(b)});
+  var all=document.createElement('button');all.type='button';all.dataset.t='All';all.textContent='All';tp.appendChild(all);
+  function paintTypes(){[].forEach.call(tp.children,function(b){var on=b.dataset.t==='All'?MIX_TYPES.every(function(c){return M.types[c]}):M.types[b.dataset.t];b.setAttribute('aria-pressed',on?'true':'false')})}
+  tp.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    if(b.dataset.t==='All'){var every=MIX_TYPES.every(function(c){return M.types[c]});MIX_TYPES.forEach(function(c){M.types[c]=!every});if(!MIX_TYPES.some(function(c){return M.types[c]}))M.types.ThaiESG=true}
+    else{M.types[b.dataset.t]=!M.types[b.dataset.t];if(!MIX_TYPES.some(function(c){return M.types[c]}))M.types[b.dataset.t]=true}
+    paintTypes();mixRender()});
+  paintTypes();
+  $('#m-age').addEventListener('input',function(e){M.age=+e.target.value;mixRender()});
+  $('#m-risk').addEventListener('input',function(e){M.risk=+e.target.value;M.ret=RISK_RET[M.risk];$('#m-ret').value=M.ret;mixRender()});
+  $('#m-ret').addEventListener('input',function(e){M.ret=+e.target.value;M.risk=riskFromRet(M.ret);$('#m-risk').value=M.risk;mixRender()});
+  $('#m-mode').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;M.mode=b.dataset.mode;mixRender()});
+  var chips=$('#m-chips');
+  [[50000,'฿50k'],[100000,'฿100k'],[300000,'฿300k'],[500000,'฿500k']].forEach(function(p){var b=document.createElement('button');b.type='button';b.dataset.v=p[0];b.textContent=p[1];chips.appendChild(b)});
+  chips.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;M.amt=+b.dataset.v;$('#m-amt').value=M.amt.toLocaleString('en-US');mixRender()});
+  $('#m-amt').addEventListener('input',function(e){var v=Math.max(0,parseInt(String(e.target.value).replace(/[^0-9]/g,''),10)||0);M.amt=v;if(v)e.target.value=v.toLocaleString('en-US');mixRender()});
+  $('#m-amt').addEventListener('blur',function(e){if(!M.amt){M.amt=300000}e.target.value=M.amt.toLocaleString('en-US');mixRender()});
+  mixRender();
+})();
+/* ---------- init ---------- */
 render();
-if(location.hash==='#tax')showView('tax');else calc();
+if(location.hash==='#tax')showView('tax');else if(location.hash==='#mix')showView('mix');else calc();
 })();
