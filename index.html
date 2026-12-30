@@ -16,7 +16,6 @@
     <button role="tab" id="tab-list" aria-selected="true" aria-controls="view-list" data-view="list">Fund List</button>
     <button role="tab" id="tab-tax" aria-selected="false" aria-controls="view-tax" data-view="tax">Tax Calculator</button>
     <button role="tab" id="tab-mix" aria-selected="false" aria-controls="view-mix" data-view="mix">Portfolio Mix</button>
-    <button role="tab" id="tab-div" aria-selected="false" aria-controls="view-div" data-view="div">High Dividend</button>
   </nav>
 </header>
 
@@ -126,27 +125,8 @@
   <div id="m-funds"></div>
   <p class="note">Educational simulation using the real funds and historical 2026 YTD on this site. Expected returns are illustrative long-term assumptions by asset type, not forecasts or guarantees. Past performance does not guarantee future results. Not financial, investment or tax advice; check each fund's factsheet and your own suitability before investing.</p>
 </section>
-<section id="view-div" role="tabpanel" aria-labelledby="tab-div" hidden>
-  <div class="card dvcrit">
-    <h2>High-dividend funds with steadier returns</h2>
-    <p class="dvintro" id="dv-intro"></p>
-    <details class="adv"><summary>How these funds were picked</summary><ul class="dvlist" id="dv-crit"></ul></details>
-  </div>
-  <div class="tools">
-    <select id="dv-sort" aria-label="Sort dividend funds">
-      <option value="yld">Dividend yield high → low</option>
-      <option value="dd5">Smallest 5Y drawdown first</option>
-      <option value="tr3">3Y total return high → low</option>
-    </select>
-  </div>
-  <div class="meta" id="dv-meta"></div>
-  <ul class="funds" id="dv-funds"></ul>
-  <p class="note" id="dv-note"></p>
-</section>
 </main>
 <script src="data.js"></script>
-<script src="dividends.js"></script>
 <script src="app.js"></script>
-<script src="dividends_ui.js"></script>
 </body>
 </html>
