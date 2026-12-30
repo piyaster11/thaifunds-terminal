@@ -99,12 +99,12 @@ $('#funds').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===
 
 /* ---------- tabs ---------- */
 function showView(v){
-  ['list','tax','mix'].forEach(function(k){
+  ['list','tax','mix','div'].forEach(function(k){
     $('#view-'+k).hidden=k!==v;$('#tab-'+k).setAttribute('aria-selected',k===v?'true':'false');
   });
   if(v==='tax')calc();
   if(v==='mix')mixRender();
-  if(history.replaceState)history.replaceState(null,'',(v==='tax'||v==='mix')?'#'+v:location.pathname+location.search);
+  if(history.replaceState)history.replaceState(null,'',(v==='tax'||v==='mix'||v==='div')?'#'+v:location.pathname+location.search);
 }
 document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(b)showView(b.dataset.view)});
 
@@ -368,5 +368,5 @@ function mixRender(){
 })();
 /* ---------- init ---------- */
 render();
-if(location.hash==='#tax')showView('tax');else if(location.hash==='#mix')showView('mix');else calc();
+if(location.hash==='#tax')showView('tax');else if(location.hash==='#mix')showView('mix');else if(location.hash==='#div')showView('div');else calc();
 })();
