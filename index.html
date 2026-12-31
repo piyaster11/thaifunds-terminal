@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23059669'/%3E%3Cpath d='M6 22l7-7 5 4 8-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 <header class="top">
@@ -16,6 +17,7 @@
     <button role="tab" id="tab-list" aria-selected="true" aria-controls="view-list" data-view="list">Fund List</button>
     <button role="tab" id="tab-tax" aria-selected="false" aria-controls="view-tax" data-view="tax">Tax Calculator</button>
     <button role="tab" id="tab-mix" aria-selected="false" aria-controls="view-mix" data-view="mix">Portfolio Mix</button>
+    <button role="tab" id="tab-themes" aria-selected="false" aria-controls="view-themes" data-view="themes">Key Themes</button>
   </nav>
 </header>
 
@@ -125,8 +127,20 @@
   <div id="m-funds"></div>
   <p class="note">Educational simulation using the real funds and historical 2026 YTD on this site. Expected returns are illustrative long-term assumptions by asset type, not forecasts or guarantees. Past performance does not guarantee future results. Not financial, investment or tax advice; check each fund's factsheet and your own suitability before investing.</p>
 </section>
+<section id="view-themes" role="tabpanel" aria-labelledby="tab-themes" hidden>
+  <div class="card ktintro">
+    <h2>Key themes for 2027</h2>
+    <p>Investment themes that look important going into 2027, with the Thai mutual funds whose policy or master fund targets each theme. Where no Thai fund targets a theme, stocks and thematic ETFs are listed instead, with a note on Dime availability.</p>
+    <div class="meta">Snapshot checked 31 Dec 2026 · fund NAV dates 28–30 Dec 2026 · not investment advice</div>
+  </div>
+  <div class="ktchips" id="kt-chips" aria-label="Jump to theme"></div>
+  <div id="kt-list"></div>
+  <p class="note" id="kt-note"></p>
+</section>
 </main>
 <script src="data.js"></script>
+<script src="themes.js"></script>
 <script src="app.js"></script>
+<script src="themes_ui.js"></script>
 </body>
 </html>
