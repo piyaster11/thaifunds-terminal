@@ -21,6 +21,23 @@ var COUNT={All:FUNDS.length,ThaiESG:0,RMF:0,SSF:0,Normal:0};
 FUNDS.forEach(function(x){COUNT[x.cat]++});
 var asof=FUNDS.reduce(function(m,x){return x.f.last_date>m?x.f.last_date:m},'');
 $('#asof').textContent='NAV as of '+fdate(asof);
+/* Dynamic YTD labels */
+var fundYear=function(f){return (+f.base_date.slice(0,4))+1};
+function mostCommon(a){var c={},best=a[0];a.forEach(function(v){c[v]=(c[v]||0)+1;if(c[v]>c[best])best=v;});return best;}
+var siteYear=mostCommon(FUNDS.map(function(x){return fundYear(x.f);}));
+var siteBase=mostCommon(FUNDS.filter(function(x){return fundYear(x.f)===siteYear;}).map(function(x){return x.f.base_date;}));
+document.title=document.title.replace(/YTD \d{4}/,'YTD '+siteYear);
+var ytdDesc=document.querySelector('meta[name="description"]');
+if(ytdDesc)ytdDesc.content=ytdDesc.content.replace(/\d{4} YTD return/,siteYear+' YTD return');
+['.brand > span','#view-list','#view-mix'].forEach(function(sel){
+  var root=document.querySelector(sel);if(!root)return;
+  var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n;
+  while((n=walker.nextNode())){
+    n.nodeValue=n.nodeValue.replace(/YTD \d{4}/g,'YTD '+siteYear)
+      .replace(/YTD = \d{4} change from the .+? NAV to the latest NAV/,'YTD = '+siteYear+' change from the '+fdate(siteBase)+' NAV to the latest NAV')
+      .replace(/historical \d{4} YTD/,'historical '+siteYear+' YTD');
+  }
+});
 
 var state={cat:'All',q:'',sort:'ytd-desc',open:null};
 
@@ -46,9 +63,9 @@ function detailHTML(x){
   h+='<dt>NAV start</dt><dd>'+f.base_nav+' <span class="dimv">('+fdate(f.base_date)+')</span></dd>';
   h+='<dt>NAV latest</dt><dd>'+f.last_nav+' <span class="dimv">('+fdate(f.last_date)+')</span></dd>';
   h+='<dt>YTD</dt><dd><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b> <span class="dimv">(NAV change, same as Finnomena overview)</span></dd>';
-  if(f.tr_ytd!=null)h+='<dt>Total Return (incl. div)</dt><dd><b class="'+(f.tr_ytd>=0?'pos':'neg')+'">'+pct(f.tr_ytd)+'</b> <span class="dimv">(Finnomena total return'+(f.divs&&f.divs.length?', dividends reinvested':', no 2026 dividend')+')</span></dd>';
+  if(f.tr_ytd!=null)h+='<dt>Total Return (incl. div)</dt><dd><b class="'+(f.tr_ytd>=0?'pos':'neg')+'">'+pct(f.tr_ytd)+'</b> <span class="dimv">('+(f.flag?'calculated from Finnomena NAV history':'Finnomena total return')+(f.divs&&f.divs.length?', dividends reinvested':(', no '+fundYear(f)+' dividend'))+')</span></dd>';
   if(f.aum!=null)h+='<dt>Fund size</dt><dd>฿'+f.aum.toFixed(2)+' bn</dd>';
-  if(f.divs&&f.divs.length)h+='<dt>2026 dividends</dt><dd>'+f.divs.map(function(d){return fdate(d[0])+': ฿'+d[1]}).join('<br>')+'</dd>';
+  if(f.divs&&f.divs.length)h+='<dt>'+fundYear(f)+' dividends</dt><dd>'+f.divs.map(function(d){return fdate(d[0])+': ฿'+d[1]}).join('<br>')+'</dd>';
   if(x.cat==='SSF')h+='<dt>Tax note</dt><dd>SSF no longer gives a new tax deduction (ended 31 Dec 2024).</dd>';
   h+='</dl>';
   if(f.flag)h+='<div class="flag">'+esc(f.flag)+'</div>';
@@ -75,7 +92,7 @@ function render(){
       '<div class="l"><div class="l1"><span class="code">'+esc(f.code)+'</span><span class="badge b-'+x.cat+'">'+LABEL[x.cat]+'</span></div>'+
       '<div class="l2">'+esc(f.amc)+' · '+esc(f.cls)+'</div>'+
       '<div class="l3"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Source: Finnomena ↗</a></div></div>'+
-      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
+      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD '+fundYear(f)+'</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
       '<div class="detail"'+(open?'':' hidden')+'>'+(open?detailHTML(x):'')+'</div>';
     ul.appendChild(li);
   });
@@ -340,7 +357,7 @@ function mixRender(){
       '<div class="mc-main"><div class="l1"><span class="code">'+esc(f.code)+'</span><span class="badge b-'+p.x.cat+'">'+LABEL[p.x.cat]+'</span></div>'+
       '<div class="l2">'+esc(f.amc)+' · '+esc(f.cls)+'</div>'+
       '<div class="role"><i style="background:'+b.color+'"></i>'+esc(roleOf(f,p.b))+'</div></div>'+
-      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD 2026</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
+      '<div class="y"><b class="'+(f.ytd>=0?'pos':'neg')+'">'+pct(f.ytd)+'</b><i>YTD '+fundYear(f)+'</i>'+(f.divs&&f.divs.length&&f.tr_ytd!=null?'<i class="tr">incl. div '+pct(f.tr_ytd)+'</i>':'')+'</div></div>'+
       '<div class="mc-bot"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Source: Finnomena ↗</a></div></div>';
   }).join(''):'<p class="empty">No funds available for the selected types.</p>';
   [].forEach.call($('#m-chips').children,function(b){b.classList.toggle('on',+b.dataset.v===M.amt)});
